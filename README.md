@@ -29,9 +29,26 @@ Re-seed the games catalog from scratch:
 python server.py --reseed-games
 ```
 
-## Deploy on Render (free)
+## Deploy on PythonAnywhere (free, no credit card)
 
-The repo includes `render.yaml`, so Render can create the service as a Blueprint:
+`wsgi.py` is the WSGI entry point (same routes as `server.py`).
+
+1. Create a free account at https://www.pythonanywhere.com
+2. In a Bash console: `git clone https://github.com/mydelfi/lugx.git`
+3. Web tab -> Add a new web app -> Manual configuration -> pick a Python 3 version.
+4. Edit the WSGI configuration file:
+
+       import os, sys
+       os.environ["ADMIN_EMAIL"] = "you@example.com"
+       sys.path.insert(0, "/home/USERNAME/lugx")
+       from wsgi import application
+
+5. Reload the web app -> `https://USERNAME.pythonanywhere.com`
+
+## Deploy on Render
+
+The repo includes `render.yaml` (Blueprint). Note: Render now asks for payment
+information even on the free plan.
 
 1. Sign in at https://render.com with GitHub.
 2. **New +** -> **Blueprint** -> pick the `lugx` repository -> **Apply**.

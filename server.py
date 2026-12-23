@@ -1,7 +1,7 @@
 """LUGX store - tiny backend + static server (Python stdlib only).
 
-Run:  python server.py
-Open: http://localhost:3000
+Local run:  python server.py   ->  http://localhost:3000
+WSGI host:  wsgi.py exposes `application` (see wsgi.py)
 """
 
 import hashlib
@@ -28,6 +28,7 @@ HOST = os.environ.get("HOST") or ("0.0.0.0" if "PORT" in os.environ else "127.0.
 SESSION_COOKIE = "lugx_session"
 SESSION_TTL = 7 * 24 * 60 * 60  # 7 days
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+MAX_JSON_BODY = 16384
 
 
 # --------------------------------------------------------------------------
@@ -183,6 +184,11 @@ def current_user(conn, cookie_header):
     )
 
 
+def session_cookie_value(token, max_age=SESSION_TTL, secure=False):
+    sec = "; Secure" if secure else ""
+    return f"{SESSION_COOKIE}={token}; HttpOnly; Path=/; SameSite=Lax{sec}; Max-Age={max_age}"
+
+
 # --------------------------------------------------------------------------
 # game helpers
 # --------------------------------------------------------------------------
@@ -215,7 +221,275 @@ def game_public(row):
 
 
 # --------------------------------------------------------------------------
-# HTTP handler
+# API routes - transport agnostic (used by server.py and wsgi.py)
+# Each route returns (status, payload_dict, cookie_header_or_None)
+# --------------------------------------------------------------------------
+
+def api_games(conn, query):
+    def arg(name):
+        return (query.get(name) or [""])[0].strip()
+
+    q = arg("q")
+    genre = arg("genre")
+    free = arg("free") == "1"
+    featured = arg("featured") == "1"
+    top = arg("top") == "1"
+
+    where, args = [], []
+    if featured:
+        where.append("featured = 1")
+    elif top:
+        where.append("top_played = 1")
+    else:
+        if q:
+            like = f"%{q}%"
+            where.append("(title LIKE ? OR genre LIKE ? OR tags LIKE ? OR description LIKE ?)")
+            args += [like, like, like, like]
+        if genre:
+            where.append("genre = ? COLLATE NOCASE")
+            args.append(genre)
+        if free:
+            where.append("is_free = 1")
+
+    sql = "SELECT * FROM games"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY sort ASC"
+    rows = conn.execute(sql, args).fetchall()
+
+    genres = [
+        {"name": r["genre"], "count": r["count"]}
+        for r in conn.execute(
+            "SELECT genre, COUNT(*) AS count FROM games GROUP BY genre ORDER BY count DESC, genre ASC"
+        ).fetchall()
+    ]
+    free_count = conn.execute("SELECT COUNT(*) AS c FROM games WHERE is_free = 1").fetchone()["c"]
+
+    return (
+        200,
+        {
+            "games": [game_public(r) for r in rows],
+            "genres": genres,
+            "freeCount": free_count,
+            "total": len(rows),
+        },
+        None,
+    )
+
+
+def api_get_route(conn, path, query, cookie_header):
+    if path == "/api/auth/me":
+        user, _ = current_user(conn, cookie_header)
+        return 200, {"user": user}, None
+
+    if path == "/api/stats":
+        games = conn.execute("SELECT COUNT(*) AS c FROM games").fetchone()["c"]
+        users = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
+        return 200, {"games": games, "users": users}, None
+
+    if path == "/api/games":
+        return api_games(conn, query)
+
+    if path.startswith("/api/games/"):
+        slug = urllib.parse.unquote(path[len("/api/games/"):])
+        row = conn.execute("SELECT * FROM games WHERE slug = ?", (slug,)).fetchone()
+        if not row:
+            return 404, {"error": "Game not found."}, None
+        return 200, {"game": game_public(row)}, None
+
+    if path == "/api/admin/overview":
+        user, _ = current_user(conn, cookie_header)
+        if not user:
+            return 401, {"error": "Please sign in first."}, None
+        if not user["isAdmin"]:
+            return 403, {"error": "Admins only."}, None
+        users = [
+            {
+                "id": r["id"],
+                "name": r["name"],
+                "email": r["email"],
+                "isAdmin": bool(r["is_admin"]),
+                "createdAt": r["created_at"],
+            }
+            for r in conn.execute("SELECT * FROM users ORDER BY id ASC").fetchall()
+        ]
+        games = [
+            game_public(r)
+            for r in conn.execute("SELECT * FROM games ORDER BY sort ASC, id ASC").fetchall()
+        ]
+        return (
+            200,
+            {
+                "me": user["id"],
+                "stats": {
+                    "games": len(games),
+                    "users": len(users),
+                    "admins": sum(1 for u in users if u["isAdmin"]),
+                },
+                "users": users,
+                "games": games,
+            },
+            None,
+        )
+
+    return 404, {"error": "Not found."}, None
+
+
+def api_post_route(conn, path, body, cookie_header, secure=False):
+    if path == "/api/auth/logout":
+        _, token = current_user(conn, cookie_header)
+        if token:
+            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+            conn.commit()
+        return 200, {"ok": True}, session_cookie_value("", max_age=0, secure=secure)
+
+    if body is None:
+        return 400, {"error": "Invalid request."}, None
+
+    if path.startswith("/api/admin/"):
+        user, _ = current_user(conn, cookie_header)
+        if not user:
+            return 401, {"error": "Please sign in first."}, None
+        if not user["isAdmin"]:
+            return 403, {"error": "Admins only."}, None
+
+        if path == "/api/admin/users/role":
+            try:
+                target_id = int(body.get("id"))
+            except (TypeError, ValueError):
+                return 400, {"error": "Invalid user."}, None
+            make_admin = bool(body.get("isAdmin"))
+            target = conn.execute("SELECT * FROM users WHERE id = ?", (target_id,)).fetchone()
+            if not target:
+                return 404, {"error": "User not found."}, None
+            if target_id == user["id"]:
+                return 400, {"error": "You cannot change your own admin role."}, None
+            conn.execute(
+                "UPDATE users SET is_admin = ? WHERE id = ?",
+                (1 if make_admin else 0, target_id),
+            )
+            conn.commit()
+            return (
+                200,
+                {
+                    "user": {
+                        "id": target["id"],
+                        "name": target["name"],
+                        "email": target["email"],
+                        "isAdmin": make_admin,
+                        "createdAt": target["created_at"],
+                    }
+                },
+                None,
+            )
+
+        if path == "/api/admin/games/delete":
+            try:
+                game_id = int(body.get("id"))
+            except (TypeError, ValueError):
+                return 400, {"error": "Invalid game."}, None
+            row = conn.execute("SELECT id FROM games WHERE id = ?", (game_id,)).fetchone()
+            if not row:
+                return 404, {"error": "Game not found."}, None
+            conn.execute("DELETE FROM games WHERE id = ?", (game_id,))
+            conn.commit()
+            return 200, {"ok": True, "id": game_id}, None
+
+        return 404, {"error": "Not found."}, None
+
+    if path == "/api/auth/signup":
+        name = str(body.get("name") or "").strip()
+        email = str(body.get("email") or "").strip().lower()
+        password = str(body.get("password") or "")
+
+        if len(name) < 2 or len(name) > 60:
+            return 400, {"error": "Please enter your name (2-60 characters)."}, None
+        if not EMAIL_RE.match(email):
+            return 400, {"error": "Please enter a valid email address."}, None
+        if len(password) < 6:
+            return 400, {"error": "Password must be at least 6 characters."}, None
+
+        exists = conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone()
+        if exists:
+            return 409, {"error": "An account with this email already exists."}, None
+
+        cur = conn.execute(
+            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            (name, email, hash_password(password)),
+        )
+        user_id = cur.lastrowid
+        is_admin = email in admin_emails()
+        if is_admin:
+            conn.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (user_id,))
+        token = start_session(conn, user_id)
+        conn.commit()
+        return (
+            201,
+            {"user": {"id": user_id, "name": name, "email": email, "isAdmin": is_admin}},
+            session_cookie_value(token, secure=secure),
+        )
+
+    if path == "/api/auth/login":
+        email = str(body.get("email") or "").strip().lower()
+        password = str(body.get("password") or "")
+        row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        if not row or not verify_password(password, row["password_hash"]):
+            return 401, {"error": "Incorrect email or password."}, None
+        is_admin = bool(row["is_admin"]) or email in admin_emails()
+        if is_admin and not row["is_admin"]:
+            conn.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (row["id"],))
+        token = start_session(conn, row["id"])
+        conn.commit()
+        return (
+            200,
+            {
+                "user": {
+                    "id": row["id"],
+                    "name": row["name"],
+                    "email": email,
+                    "isAdmin": is_admin,
+                }
+            },
+            session_cookie_value(token, secure=secure),
+        )
+
+    return 404, {"error": "Not found."}, None
+
+
+# --------------------------------------------------------------------------
+# static files helper (shared by server.py and wsgi.py)
+# Blocks hidden files and the database / python sources.
+# --------------------------------------------------------------------------
+
+BLOCKED_SUFFIXES = (".py", ".db", ".db-wal", ".db-shm")
+
+
+def static_file(path):
+    """Return (target_file, content_type) or (None, status_code)."""
+    if path == "/":
+        path = "/index.html"
+    rel = urllib.parse.unquote(path).lstrip("/")
+    if not rel or "\x00" in rel:
+        return None, 404
+    if any(part.startswith(".") for part in rel.replace("\\", "/").split("/")):
+        return None, 404
+    target = os.path.realpath(os.path.join(ROOT, rel))
+    root_real = os.path.realpath(ROOT)
+    if not (target == root_real or target.startswith(root_real + os.sep)):
+        return None, 403
+    if os.path.isdir(target) or not os.path.isfile(target):
+        return None, 404
+    if target.lower().endswith(BLOCKED_SUFFIXES):
+        return None, 404
+
+    ctype = mimetypes.guess_type(target)[0] or "application/octet-stream"
+    if ctype in ("text/html", "text/css", "text/javascript", "application/javascript", "application/json", "image/svg+xml"):
+        ctype += "; charset=utf-8"
+    return target, ctype
+
+
+# --------------------------------------------------------------------------
+# local HTTP handler
 # --------------------------------------------------------------------------
 
 class Handler(BaseHTTPRequestHandler):
@@ -239,7 +513,7 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             return None
-        if length <= 0 or length > 16384:
+        if length <= 0 or length > MAX_JSON_BODY:
             return None
         try:
             return json.loads(self.rfile.read(length).decode("utf-8"))
@@ -247,8 +521,8 @@ class Handler(BaseHTTPRequestHandler):
             return None
 
     def session_cookie(self, token, max_age=SESSION_TTL):
-        secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
-        return f"{SESSION_COOKIE}={token}; HttpOnly; Path=/; SameSite=Lax{secure}; Max-Age={max_age}"
+        secure = self.headers.get("X-Forwarded-Proto") == "https"
+        return session_cookie_value(token, max_age=max_age, secure=secure)
 
     # ---------- routing ----------
 
@@ -266,263 +540,35 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(404, {"error": "Not found."})
         return self.handle_api_post(parts.path)
 
-    # ---------- api GET ----------
+    # ---------- api ----------
 
     def handle_api_get(self, path, query):
         conn = db()
         try:
-            if path == "/api/auth/me":
-                user, _ = current_user(conn, self.headers.get("Cookie"))
-                return self.send_json(200, {"user": user})
-
-            if path == "/api/stats":
-                games = conn.execute("SELECT COUNT(*) AS c FROM games").fetchone()["c"]
-                users = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
-                return self.send_json(200, {"games": games, "users": users})
-
-            if path == "/api/games":
-                return self.api_games(conn, query)
-
-            if path == "/api/admin/overview":
-                user, _ = current_user(conn, self.headers.get("Cookie"))
-                if not user:
-                    return self.send_json(401, {"error": "Please sign in first."})
-                if not user["isAdmin"]:
-                    return self.send_json(403, {"error": "Admins only."})
-                users = [
-                    {
-                        "id": r["id"],
-                        "name": r["name"],
-                        "email": r["email"],
-                        "isAdmin": bool(r["is_admin"]),
-                        "createdAt": r["created_at"],
-                    }
-                    for r in conn.execute("SELECT * FROM users ORDER BY id ASC").fetchall()
-                ]
-                games = [
-                    game_public(r)
-                    for r in conn.execute("SELECT * FROM games ORDER BY sort ASC, id ASC").fetchall()
-                ]
-                return self.send_json(
-                    200,
-                    {
-                        "me": user["id"],
-                        "stats": {
-                            "games": len(games),
-                            "users": len(users),
-                            "admins": sum(1 for u in users if u["isAdmin"]),
-                        },
-                        "users": users,
-                        "games": games,
-                    },
-                )
-
-            if path.startswith("/api/games/"):
-                slug = urllib.parse.unquote(path[len("/api/games/"):])
-                row = conn.execute("SELECT * FROM games WHERE slug = ?", (slug,)).fetchone()
-                if not row:
-                    return self.send_json(404, {"error": "Game not found."})
-                return self.send_json(200, {"game": game_public(row)})
-
-            return self.send_json(404, {"error": "Not found."})
+            status, payload, cookie = api_get_route(conn, path, query, self.headers.get("Cookie"))
+            return self.send_json(status, payload, cookie=cookie)
         finally:
             conn.close()
-
-    def api_games(self, conn, query):
-        def arg(name):
-            return (query.get(name) or [""])[0].strip()
-
-        q = arg("q")
-        genre = arg("genre")
-        free = arg("free") == "1"
-        featured = arg("featured") == "1"
-        top = arg("top") == "1"
-
-        where, args = [], []
-        if featured:
-            where.append("featured = 1")
-        elif top:
-            where.append("top_played = 1")
-        else:
-            if q:
-                like = f"%{q}%"
-                where.append("(title LIKE ? OR genre LIKE ? OR tags LIKE ? OR description LIKE ?)")
-                args += [like, like, like, like]
-            if genre:
-                where.append("genre = ? COLLATE NOCASE")
-                args.append(genre)
-            if free:
-                where.append("is_free = 1")
-
-        sql = "SELECT * FROM games"
-        if where:
-            sql += " WHERE " + " AND ".join(where)
-        sql += " ORDER BY sort ASC"
-        rows = conn.execute(sql, args).fetchall()
-
-        genres = [
-            {"name": r["genre"], "count": r["count"]}
-            for r in conn.execute(
-                "SELECT genre, COUNT(*) AS count FROM games GROUP BY genre ORDER BY count DESC, genre ASC"
-            ).fetchall()
-        ]
-        free_count = conn.execute("SELECT COUNT(*) AS c FROM games WHERE is_free = 1").fetchone()["c"]
-
-        return self.send_json(
-            200,
-            {
-                "games": [game_public(r) for r in rows],
-                "genres": genres,
-                "freeCount": free_count,
-                "total": len(rows),
-            },
-        )
-
-    # ---------- api POST ----------
 
     def handle_api_post(self, path):
         conn = db()
         try:
-            if path == "/api/auth/logout":
-                _, token = current_user(conn, self.headers.get("Cookie"))
-                if token:
-                    conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
-                    conn.commit()
-                return self.send_json(200, {"ok": True}, cookie=self.session_cookie("", max_age=0))
-
             body = self.read_json()
-            if body is None:
-                return self.send_json(400, {"error": "Invalid request."})
-
-            if path.startswith("/api/admin/"):
-                user, _ = current_user(conn, self.headers.get("Cookie"))
-                if not user:
-                    return self.send_json(401, {"error": "Please sign in first."})
-                if not user["isAdmin"]:
-                    return self.send_json(403, {"error": "Admins only."})
-
-                if path == "/api/admin/users/role":
-                    try:
-                        target_id = int(body.get("id"))
-                    except (TypeError, ValueError):
-                        return self.send_json(400, {"error": "Invalid user."})
-                    make_admin = bool(body.get("isAdmin"))
-                    target = conn.execute("SELECT * FROM users WHERE id = ?", (target_id,)).fetchone()
-                    if not target:
-                        return self.send_json(404, {"error": "User not found."})
-                    if target_id == user["id"]:
-                        return self.send_json(400, {"error": "You cannot change your own admin role."})
-                    conn.execute(
-                        "UPDATE users SET is_admin = ? WHERE id = ?",
-                        (1 if make_admin else 0, target_id),
-                    )
-                    conn.commit()
-                    return self.send_json(
-                        200,
-                        {
-                            "user": {
-                                "id": target["id"],
-                                "name": target["name"],
-                                "email": target["email"],
-                                "isAdmin": make_admin,
-                                "createdAt": target["created_at"],
-                            }
-                        },
-                    )
-
-                if path == "/api/admin/games/delete":
-                    try:
-                        game_id = int(body.get("id"))
-                    except (TypeError, ValueError):
-                        return self.send_json(400, {"error": "Invalid game."})
-                    row = conn.execute("SELECT id FROM games WHERE id = ?", (game_id,)).fetchone()
-                    if not row:
-                        return self.send_json(404, {"error": "Game not found."})
-                    conn.execute("DELETE FROM games WHERE id = ?", (game_id,))
-                    conn.commit()
-                    return self.send_json(200, {"ok": True, "id": game_id})
-
-                return self.send_json(404, {"error": "Not found."})
-
-            if path == "/api/auth/signup":
-                name = str(body.get("name") or "").strip()
-                email = str(body.get("email") or "").strip().lower()
-                password = str(body.get("password") or "")
-
-                if len(name) < 2 or len(name) > 60:
-                    return self.send_json(400, {"error": "Please enter your name (2-60 characters)."})
-                if not EMAIL_RE.match(email):
-                    return self.send_json(400, {"error": "Please enter a valid email address."})
-                if len(password) < 6:
-                    return self.send_json(400, {"error": "Password must be at least 6 characters."})
-
-                exists = conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone()
-                if exists:
-                    return self.send_json(409, {"error": "An account with this email already exists."})
-
-                cur = conn.execute(
-                    "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
-                    (name, email, hash_password(password)),
-                )
-                user_id = cur.lastrowid
-                is_admin = email in admin_emails()
-                if is_admin:
-                    conn.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (user_id,))
-                token = start_session(conn, user_id)
-                conn.commit()
-                return self.send_json(
-                    201,
-                    {"user": {"id": user_id, "name": name, "email": email, "isAdmin": is_admin}},
-                    cookie=self.session_cookie(token),
-                )
-
-            if path == "/api/auth/login":
-                email = str(body.get("email") or "").strip().lower()
-                password = str(body.get("password") or "")
-                row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-                if not row or not verify_password(password, row["password_hash"]):
-                    return self.send_json(401, {"error": "Incorrect email or password."})
-                is_admin = bool(row["is_admin"]) or email in admin_emails()
-                if is_admin and not row["is_admin"]:
-                    conn.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (row["id"],))
-                token = start_session(conn, row["id"])
-                conn.commit()
-                return self.send_json(
-                    200,
-                    {
-                        "user": {
-                            "id": row["id"],
-                            "name": row["name"],
-                            "email": row["email"],
-                            "isAdmin": is_admin,
-                        }
-                    },
-                    cookie=self.session_cookie(token),
-                )
-
-            return self.send_json(404, {"error": "Not found."})
+            secure = self.headers.get("X-Forwarded-Proto") == "https"
+            status, payload, cookie = api_post_route(
+                conn, path, body, self.headers.get("Cookie"), secure=secure
+            )
+            return self.send_json(status, payload, cookie=cookie)
         finally:
             conn.close()
 
     # ---------- static files ----------
 
     def serve_static(self, path):
-        if path == "/":
-            path = "/index.html"
-        rel = urllib.parse.unquote(path).lstrip("/")
-        target = os.path.realpath(os.path.join(ROOT, rel))
-        root_real = os.path.realpath(ROOT)
-        if not (target == root_real or target.startswith(root_real + os.sep)):
-            return self.send_error(403, "Forbidden")
-        if os.path.isdir(target) or not os.path.isfile(target):
-            return self.send_error(404, "Not found")
-        # never serve the database or python sources
-        if target.lower().endswith((".py", ".db", ".db-wal", ".db-shm")):
-            return self.send_error(404, "Not found")
-
-        ctype = mimetypes.guess_type(target)[0] or "application/octet-stream"
-        if ctype in ("text/html", "text/css", "text/javascript", "application/javascript", "application/json", "image/svg+xml"):
-            ctype += "; charset=utf-8"
+        target, info = static_file(path)
+        if target is None:
+            return self.send_error(info, "Forbidden" if info == 403 else "Not found")
+        ctype = info
         try:
             with open(target, "rb") as f:
                 data = f.read()
@@ -538,6 +584,10 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("%s - %s\n" % (time.strftime("%H:%M:%S"), fmt % args))
 
+
+# --------------------------------------------------------------------------
+# CLI
+# --------------------------------------------------------------------------
 
 def make_admin(email):
     conn = db()
