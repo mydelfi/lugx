@@ -1,6 +1,7 @@
 header{
+    position: relative;
     background-color: #0171f9;
-    padding: 30px 300px;
+    padding: 30px max(30px, calc((100% - 1296px) / 2));
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -9,7 +10,7 @@ header{
 
 main{
     background-color: #0171f9;
-    padding: 30px 300px;
+    padding: 30px max(30px, calc((100% - 1296px) / 2));
     color: white;
     display: flex;
     justify-content: space-between;
@@ -41,6 +42,33 @@ body{
 
 body{
     font-family: "Roboto", sans-serif;
+}
+
+img{
+    max-width: 100%;
+}
+
+.nav-toggle{
+    display: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.nav-toggle:hover{
+    background-color: rgba(255, 255, 255, 0.28);
+}
+
+.nav-toggle svg{
+    width: 22px;
+    height: 22px;
 }
 
 .logo{
@@ -1319,5 +1347,682 @@ footer .footer-brand:hover{
     text-align: right;
     width: 1%;
     white-space: nowrap;
+}
+
+/* ================= responsive ================= */
+
+@media (max-width: 1359px){
+    .promo-wrap{
+        margin-top: 90px;
+    }
+
+    .promo{
+        height: auto;
+        max-width: 760px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .promo-media{
+        display: contents;
+    }
+
+    .promo-top{
+        order: 1;
+        width: 100%;
+        height: 180px;
+        border-radius: 16px;
+    }
+
+    .promo-shop{
+        order: 2;
+        position: static;
+        width: auto;
+        height: auto;
+        padding: 48px 44px 52px;
+    }
+
+    .promo-mid{
+        order: 3;
+        width: 100%;
+        height: 230px;
+        margin: 0;
+        border-radius: 16px;
+    }
+
+    .promo-news{
+        order: 4;
+        position: static;
+        width: auto;
+        height: auto;
+        padding: 48px 44px 52px;
+    }
+
+    .promo-card h3{
+        font-size: 32px;
+    }
+
+    .promo-shop p:not(.promo-label){
+        margin-top: 22px;
+        max-width: none;
+    }
+
+    .promo-shop .btn{
+        margin-top: 28px;
+    }
+
+    .news-form{
+        width: 100%;
+        max-width: 430px;
+        margin-top: 30px;
+    }
+}
+
+@media (max-width: 1100px){
+    header{
+        padding: 16px 20px;
+    }
+
+    .nav-toggle{
+        display: inline-flex;
+    }
+
+    .header-links{
+        display: none;
+        position: absolute;
+        top: calc(100% - 8px);
+        left: 14px;
+        right: 14px;
+        z-index: 60;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        padding: 12px;
+        border-radius: 18px;
+        background-color: #ffffff;
+        box-shadow: 0 18px 44px rgba(15, 23, 42, 0.24);
+    }
+
+    header.nav-open .header-links{
+        display: flex;
+    }
+
+    .header-links a{
+        color: #1e1e1e;
+        padding: 12px 14px;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: 500;
+    }
+
+    .header-links a:hover{
+        background-color: #f0eef1;
+    }
+
+    .header-links a.active{
+        background-color: #eaf3ff;
+        color: #0171f9;
+        font-weight: 700;
+    }
+
+    .header-links a.btn{
+        margin-top: 8px;
+        padding: 14px 20px;
+        border-radius: 14px;
+        background-color: #ee626b;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        text-align: center;
+    }
+
+    .header-links a.btn:hover{
+        background-color: #f2858c;
+    }
+
+    .header-links a.admin-chip{
+        margin-top: 8px;
+        padding: 13px 14px;
+        border-radius: 12px;
+        color: #ffffff;
+        text-align: center;
+        font-size: 14px;
+        font-weight: 700;
+    }
+
+    .header-links .user-chip{
+        display: block;
+        margin-top: 8px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background-color: #eaf3ff;
+        color: #0171f9;
+        text-align: center;
+        font-size: 15px;
+    }
+
+    .header-links .btn-logout{
+        width: 100%;
+        margin: 8px 0 0;
+        padding: 14px 20px;
+        border-radius: 14px;
+        font-size: 13px;
+    }
+
+    .games-grid-4{
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .games-grid-6{
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .cat-grid{
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+    }
+}
+
+@media (max-width: 1000px){
+    .product{
+        flex-direction: column;
+        gap: 28px;
+        margin-top: 40px;
+    }
+
+    .product-img{
+        width: 100%;
+        height: auto;
+        max-height: 420px;
+    }
+
+    .product-info{
+        padding-top: 0;
+    }
+
+    .product-info h2{
+        font-size: 26px;
+        margin-bottom: 16px;
+    }
+
+    .product-price{
+        margin-bottom: 24px;
+    }
+
+    .product-desc{
+        font-size: 15px;
+        margin-bottom: 28px;
+    }
+
+    .product-actions{
+        flex-wrap: wrap;
+        margin-bottom: 32px;
+    }
+
+    .product-meta{
+        grid-template-columns: 100px 1fr;
+        row-gap: 16px;
+        font-size: 14px;
+    }
+
+    .contact{
+        flex-direction: column;
+        gap: 28px;
+        margin-top: 40px;
+    }
+
+    .contact-card{
+        width: 100%;
+        margin-top: 0;
+        padding: 38px 30px 44px;
+    }
+
+    .contact-card h2{
+        font-size: 28px;
+    }
+
+    .contact-card > p:not(.section-label){
+        margin-bottom: 28px;
+    }
+
+    .contact-info{
+        gap: 20px;
+    }
+
+    .contact-map{
+        height: 220px;
+    }
+
+    .contact-form{
+        margin-top: 28px;
+        gap: 16px 14px;
+    }
+}
+
+@media (max-width: 960px){
+    main{
+        flex-direction: column;
+        gap: 36px;
+        padding: 24px 20px 56px;
+        border-radius: 0 0 56px 56px;
+    }
+
+    .hero-text{
+        width: 100%;
+        padding-top: 16px;
+    }
+
+    .welcome{
+        font-size: 20px;
+    }
+
+    .hero-text h1{
+        font-size: 32px;
+        line-height: 1.2;
+        margin: 14px 0 22px;
+    }
+
+    .description{
+        font-size: 15px;
+        line-height: 1.55;
+        max-width: none;
+    }
+
+    .search-bar{
+        width: 100%;
+        gap: 10px;
+        margin-top: 34px;
+    }
+
+    .search-bar input{
+        flex: 1;
+        width: auto;
+        min-width: 0;
+        height: 50px;
+        padding: 0 18px;
+        font-size: 14px;
+        border-radius: 25px;
+    }
+
+    .search-bar .btn{
+        flex-shrink: 0;
+        height: 50px;
+        margin-left: 0;
+        padding: 0 18px;
+        font-size: 13px;
+        border-radius: 25px;
+        white-space: nowrap;
+    }
+
+    .banner{
+        width: 100%;
+        max-width: 420px;
+        margin: 0 auto;
+    }
+
+    .banner img{
+        width: 100%;
+        height: auto;
+    }
+
+    .page-banner{
+        padding: 56px 20px 64px;
+    }
+
+    .page-banner.rounded{
+        border-radius: 0 0 56px 56px;
+    }
+
+    .page-banner h1{
+        font-size: 32px;
+        margin-bottom: 16px;
+    }
+
+    .breadcrumb{
+        font-size: 14px;
+    }
+
+    .section-title{
+        font-size: 32px;
+    }
+
+    .section-head{
+        margin-bottom: 40px;
+    }
+
+    .trending{
+        margin-top: 72px;
+    }
+
+    .most{
+        margin-top: 80px;
+        border-radius: 56px;
+        padding: 56px 0 76px;
+    }
+
+    .categories{
+        margin-top: 80px;
+    }
+
+    .cat-grid{
+        margin-top: 36px;
+    }
+
+    .cat-card h3{
+        line-height: 52px;
+    }
+
+    footer{
+        margin-top: 80px;
+        border-radius: 56px 56px 0 0;
+        padding: 32px 20px 36px;
+        font-size: 13px;
+        line-height: 1.7;
+    }
+}
+
+@media (max-width: 760px){
+    .features-grid{
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+    }
+
+    .feature-card{
+        height: auto;
+        padding: 26px 12px 24px;
+        gap: 14px;
+        border-radius: 18px;
+        text-align: center;
+    }
+
+    .feature-icon{
+        width: 64px;
+        height: 64px;
+    }
+
+    .feature-icon svg{
+        width: 32px;
+        height: 32px;
+    }
+
+    .feature-card span{
+        font-size: 13px;
+        letter-spacing: 0.2px;
+    }
+
+    .feature-sub{
+        margin-top: -8px;
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 600px){
+    .container{
+        max-width: calc(100% - 40px);
+    }
+
+    .page-banner h1{
+        font-size: 28px;
+    }
+
+    .section-title{
+        font-size: 27px;
+    }
+
+    .section-label{
+        font-size: 12px;
+        margin-bottom: 10px;
+    }
+
+    .section-head{
+        margin-bottom: 28px;
+        gap: 12px;
+    }
+
+    .section-head .btn{
+        flex-shrink: 0;
+        padding: 11px 16px;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    .games-grid{
+        gap: 16px;
+    }
+
+    .games-grid-4{
+        grid-template-columns: 1fr;
+    }
+
+    .games-grid-6{
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+        row-gap: 46px;
+    }
+
+    .shop-grid{
+        margin-top: 32px;
+        row-gap: 20px;
+    }
+
+    .game-thumb img{
+        height: 190px;
+    }
+
+    .game-info{
+        padding: 14px 16px 16px;
+    }
+
+    .game-genre{
+        font-size: 13px;
+        margin-bottom: 5px;
+    }
+
+    .game-name{
+        font-size: 16px;
+    }
+
+    .most-card{
+        padding-bottom: 38px;
+    }
+
+    .most-card img{
+        height: 122px;
+    }
+
+    .most-card .game-genre{
+        margin: 14px 8px 4px;
+        font-size: 12px;
+    }
+
+    .most-card .game-name{
+        padding: 0 8px;
+        font-size: 14px;
+        line-height: 1.3;
+    }
+
+    .btn-explore{
+        bottom: -15px;
+        padding: 9px 14px;
+        font-size: 11px;
+        border-radius: 18px;
+    }
+
+    .cat-grid{
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+    }
+
+    .cat-card h3{
+        font-size: 15px;
+        line-height: 46px;
+    }
+
+    .cat-card img{
+        height: 140px;
+    }
+
+    .cat-card:last-child{
+        grid-column: 1 / -1;
+    }
+
+    .cat-card:last-child img{
+        height: 160px;
+    }
+
+    .promo-wrap{
+        margin-top: 64px;
+    }
+
+    .promo{
+        gap: 16px;
+    }
+
+    .promo-top{
+        height: 128px;
+    }
+
+    .promo-mid{
+        height: 170px;
+    }
+
+    .promo-shop,
+    .promo-news{
+        padding: 30px 22px 34px;
+        border-radius: 20px;
+    }
+
+    .promo-label{
+        margin-bottom: 14px;
+    }
+
+    .promo-card h3{
+        font-size: 25px;
+    }
+
+    .promo-shop p:not(.promo-label){
+        margin-top: 16px;
+        font-size: 15px;
+    }
+
+    .promo-shop .btn{
+        margin-top: 22px;
+        padding: 15px 26px;
+    }
+
+    .news-form{
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: 100%;
+        max-width: none;
+        height: auto;
+        margin-top: 24px;
+    }
+
+    .news-form input{
+        height: 50px;
+        padding: 0 22px;
+        font-size: 14px;
+    }
+
+    .news-form .btn{
+        position: static;
+        width: 100%;
+        height: 50px;
+        padding: 0;
+        font-size: 13px;
+    }
+
+    .shop-filters{
+        margin-top: 44px;
+        column-gap: 10px;
+        row-gap: 10px;
+    }
+
+    .filter-btn{
+        padding: 9px 16px;
+        font-size: 11px;
+    }
+
+    .auth{
+        margin-top: 40px;
+    }
+
+    .auth-card{
+        padding: 30px 22px 34px;
+        border-radius: 20px;
+    }
+
+    .auth-card h2{
+        font-size: 26px;
+    }
+
+    .auth-tab{
+        padding: 11px 22px;
+        font-size: 12px;
+    }
+
+    .auth-signed-actions{
+        flex-wrap: wrap;
+    }
+
+    .contact-form{
+        grid-template-columns: 1fr;
+    }
+
+    .contact-card{
+        padding: 30px 22px 36px;
+    }
+
+    .admin{
+        margin-top: 36px;
+    }
+
+    .admin-gate{
+        padding: 36px 22px 40px;
+        border-radius: 20px;
+    }
+
+    .admin-gate h2{
+        font-size: 24px;
+    }
+
+    .admin-stats{
+        gap: 10px;
+    }
+
+    .stat-card{
+        padding: 16px 12px;
+        border-radius: 14px;
+    }
+
+    .stat-num{
+        font-size: 26px;
+    }
+
+    .stat-label{
+        font-size: 10px;
+        letter-spacing: 0.3px;
+    }
+
+    .admin-section{
+        margin-top: 40px;
+    }
+
+    .admin-head{
+        margin-bottom: 18px;
+    }
+
+    .admin-table{
+        min-width: 620px;
+    }
+
+    .admin-table th,
+    .admin-table td{
+        padding: 14px 16px;
+    }
 }
 
