@@ -19,10 +19,11 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(ROOT, "data")
+DATA_DIR = os.environ.get("LUGX_DATA_DIR") or os.path.join(ROOT, "data")
 DB_PATH = os.path.join(DATA_DIR, "lugx.db")
-SEED_PATH = os.path.join(DATA_DIR, "seed-games.json")
+SEED_PATH = os.path.join(ROOT, "data", "seed-games.json")
 PORT = int(os.environ.get("PORT", "3000"))
+HOST = os.environ.get("HOST") or ("0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
 
 SESSION_COOKIE = "lugx_session"
 SESSION_TTL = 7 * 24 * 60 * 60  # 7 days
@@ -117,6 +118,10 @@ def init_db(reseed_games=False):
 # --------------------------------------------------------------------------
 # auth helpers
 # --------------------------------------------------------------------------
+
+def admin_emails():
+    return {e.strip().lower() for e in os.environ.get("ADMIN_EMAIL", "").split(",") if e.strip()}
+
 
 def hash_password(password):
     salt = secrets.token_bytes(16)
@@ -242,7 +247,8 @@ class Handler(BaseHTTPRequestHandler):
             return None
 
     def session_cookie(self, token, max_age=SESSION_TTL):
-        return f"{SESSION_COOKIE}={token}; HttpOnly; Path=/; SameSite=Lax; Max-Age={max_age}"
+        secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+        return f"{SESSION_COOKIE}={token}; HttpOnly; Path=/; SameSite=Lax{secure}; Max-Age={max_age}"
 
     # ---------- routing ----------
 
@@ -459,11 +465,14 @@ class Handler(BaseHTTPRequestHandler):
                     (name, email, hash_password(password)),
                 )
                 user_id = cur.lastrowid
+                is_admin = email in admin_emails()
+                if is_admin:
+                    conn.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (user_id,))
                 token = start_session(conn, user_id)
                 conn.commit()
                 return self.send_json(
                     201,
-                    {"user": {"id": user_id, "name": name, "email": email, "isAdmin": False}},
+                    {"user": {"id": user_id, "name": name, "email": email, "isAdmin": is_admin}},
                     cookie=self.session_cookie(token),
                 )
 
@@ -473,6 +482,9 @@ class Handler(BaseHTTPRequestHandler):
                 row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
                 if not row or not verify_password(password, row["password_hash"]):
                     return self.send_json(401, {"error": "Incorrect email or password."})
+                is_admin = bool(row["is_admin"]) or email in admin_emails()
+                if is_admin and not row["is_admin"]:
+                    conn.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (row["id"],))
                 token = start_session(conn, row["id"])
                 conn.commit()
                 return self.send_json(
@@ -482,7 +494,7 @@ class Handler(BaseHTTPRequestHandler):
                             "id": row["id"],
                             "name": row["name"],
                             "email": row["email"],
-                            "isAdmin": bool(row["is_admin"]),
+                            "isAdmin": is_admin,
                         }
                     },
                     cookie=self.session_cookie(token),
@@ -555,9 +567,9 @@ def main():
             return
         make_admin(email)
         return
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
-    print(f"LUGX store running -> http://localhost:{PORT}")
+    print(f"LUGX store running -> http://localhost:{PORT} (bound {HOST}:{PORT})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
