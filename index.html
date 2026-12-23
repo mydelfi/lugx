@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="styles/style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap"
+      rel="stylesheet"
+    />
+    <title>lugx store</title>
+  </head>
+  <body>
+    <header>
+      <a href="index.html" class="logo" id="site-logo" aria-label="LUGX home">
+        <img src="images/logo.png" alt="LUGX" />
+      </a>
+      <div class="header-links">
+        <a href="index.html" class="active">Home</a>
+        <a href="our-shop.html">Our Shop</a>
+        <a href="product-details.html">Product Details</a>
+        <a href="contact.html">Contact Us</a>
+        <a href="login.html" class="btn" id="sign-btn">sign in</a>
+      </div>
+    </header>
+    <main>
+      <div class="hero-text">
+        <h2 class="welcome">Welcome to LUGX</h2>
+        <h1>BEST GAMING SITE EVER</h1>
+        <p class="description">
+          LUGX Gaming is free Bootstrap 5 HTML CSS website template for your
+          gaming websites. You can download and use this layout for commercial
+          purposes. Please tell your friends about TemplateMo.
+        </p>
+        <form class="search-bar" action="our-shop.html" method="get">
+          <input type="text" name="q" placeholder="Type Something" />
+          <button type="submit" class="btn">search now</button>
+        </form>
+      </div>
+      <div class="banner">
+        <img src="images/banner-image.jpg" alt="" />
+      </div>
+    </main>
+
+    <section class="features">
+      <div class="container features-grid">
+        <a class="feature-card" href="our-shop.html">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7.2 16.5a4.3 4.3 0 0 1-.5-8.57 5.8 5.8 0 0 1 11.1 1.5 3.7 3.7 0 0 1 .5 7.07" />
+              <path d="M12 11.5v8" />
+              <path d="M9 17l3 3 3-3" />
+            </svg>
+          </div>
+          <span>Free Storage</span>
+        </a>
+        <a class="feature-card" href="login.html?tab=signup">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="10" r="2.8" />
+              <path d="M6.8 18a6.4 6.4 0 0 1 10.4 0" />
+            </svg>
+          </div>
+          <span>User More</span>
+          <small class="feature-sub" id="feature-users-sub"></small>
+        </a>
+        <a class="feature-card" href="contact.html">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 12a8 8 0 1 1-2.6-5.9" />
+              <path d="M20 4.5V8h-3.5" />
+              <path d="M10.3 9.3l4.7 2.7-4.7 2.7z" fill="#fff" stroke="none" />
+            </svg>
+          </div>
+          <span>Reply Ready</span>
+        </a>
+        <a class="feature-card" href="#categories">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+              <path d="M3.5 9.2h17" />
+              <path d="M6.8 7.1h.01M9.2 7.1h.01" />
+              <rect x="6.6" y="11.8" width="4.2" height="4.2" rx="1" />
+              <path d="M13.6 12.6h3.8M13.6 15.2h2.8" />
+            </svg>
+          </div>
+          <span>Easy Layout</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="trending">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-label">Trending</p>
+            <h2 class="section-title">Trending Games</h2>
+          </div>
+          <a href="our-shop.html" class="btn">View All</a>
+        </div>
+        <div class="games-grid games-grid-4" id="trending-grid"></div>
+      </div>
+    </section>
+
+    <section class="most">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-label">Top Games</p>
+            <h2 class="section-title">Most Played</h2>
+          </div>
+          <a href="our-shop.html?free=1" class="btn">View All</a>
+        </div>
+        <div class="games-grid games-grid-6" id="most-grid"></div>
+      </div>
+    </section>
+
+    <section class="categories" id="categories">
+      <div class="container">
+        <p class="section-label">Categories</p>
+        <h2 class="section-title">Top Categories</h2>
+        <div class="cat-grid">
+          <a href="our-shop.html?genre=Fighting" class="cat-card">
+            <h3>Fighting</h3>
+            <img src="images/cat-brawlhalla.jpg" alt="Brawlhalla" />
+          </a>
+          <a href="our-shop.html?genre=Action" class="cat-card">
+            <h3>Action</h3>
+            <img src="images/cat-warframe.jpg" alt="Warframe" />
+          </a>
+          <a href="our-shop.html?genre=Adventure" class="cat-card">
+            <h3>Adventure</h3>
+            <img src="images/cat-tower.jpg" alt="Tower of Fantasy" />
+          </a>
+          <a href="our-shop.html?genre=Shooter" class="cat-card">
+            <h3>Shooter</h3>
+            <img src="images/games/apex-legends.jpg" alt="Apex Legends" />
+          </a>
+          <a href="our-shop.html?free=1" class="cat-card">
+            <h3>Free To Play</h3>
+            <img src="images/cat-warframe2.jpg" alt="Warframe" />
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="promo-wrap">
+      <div class="container promo">
+        <div class="promo-media">
+          <img class="promo-top" src="images/promo-top.jpg" alt="" />
+          <img class="promo-mid" src="images/promo-mid.jpg" alt="" />
+        </div>
+        <div class="promo-card promo-shop">
+          <p class="promo-label">Our Shop</p>
+          <h3>Go Pre-Order Buy<br />&amp; Get Best <span>Prices</span><br />For You!</h3>
+          <p>Lorem ipsum dolor consectetur adipiscing, sed do eiusmod tempor incididunt.</p>
+          <a href="our-shop.html" class="btn">Shop Now</a>
+        </div>
+        <div class="promo-card promo-news">
+          <p class="promo-label">Newsletter</p>
+          <h3>Get Up To $100 Off Just Buy <span>Subscribe</span> Newsletter!</h3>
+          <form class="news-form">
+            <input type="email" placeholder="Your email..." aria-label="Your email" />
+            <button type="submit" class="btn">Subscribe Now</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <p>Copyright &copy; 2048 <a href="index.html" class="footer-brand" id="footer-logo">LUGX</a> Gaming Company. All rights reserved. Design: TemplateMo</p>
+    </footer>
+
+    <script src="scripts/ui.js"></script>
+    <script src="scripts/auth.js"></script>
+    <script src="scripts/home.js"></script>
+  </body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="styles/style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap"
+      rel="stylesheet"
+    />
+    <title>product details - lugx store</title>
+  </head>
+  <body>
+    <header>
+      <a href="index.html" class="logo" id="site-logo" aria-label="LUGX home">
+        <img src="images/logo.png" alt="LUGX" />
+      </a>
+      <div class="header-links">
+        <a href="index.html">Home</a>
+        <a href="our-shop.html">Our Shop</a>
+        <a href="product-details.html" class="active">Product Details</a>
+        <a href="contact.html">Contact Us</a>
+        <a href="login.html" class="btn" id="sign-btn">sign in</a>
+      </div>
+    </header>
+
+    <section class="page-banner">
+      <h1 id="game-banner-title">LOADING…</h1>
+      <p class="breadcrumb">
+        <a href="index.html">Home</a><span class="sep">›</span><a href="our-shop.html">Shop</a><span class="sep">›</span><span id="crumb-title">Game</span>
+      </p>
+    </section>
+
+    <section class="container product">
+      <img class="product-img" id="game-image" src="images/game-mw2.jpg" alt="" />
+      <div class="product-info">
+        <h2 id="game-name">Loading…</h2>
+        <p class="product-price" id="game-price"></p>
+        <p class="product-desc" id="game-desc">Fetching game details from the store…</p>
+        <div class="product-actions" id="game-actions">
+          <input class="qty" type="number" value="1" min="1" aria-label="Quantity" />
+          <button class="btn">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M7.2 8h9.6l.9 11.1a1 1 0 0 1-1 1.1H7.3a1 1 0 0 1-1-1.1L7.2 8z" fill="#fff" />
+              <path d="M9.2 10.2V7a2.8 2.8 0 0 1 5.6 0v3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            Add To Cart
+          </button>
+        </div>
+        <dl class="product-meta" id="game-meta"></dl>
+      </div>
+    </section>
+
+    <footer>
+      <p>Copyright &copy; 2048 <a href="index.html" class="footer-brand" id="footer-logo">LUGX</a> Gaming Company. All rights reserved. Design: TemplateMo</p>
+    </footer>
+
+    <script src="scripts/ui.js"></script>
+    <script src="scripts/auth.js"></script>
+    <script src="scripts/product.js"></script>
+  </body>
+</html>

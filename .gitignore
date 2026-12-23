@@ -1,0 +1,15 @@
+# local database (created automatically on first run)
+data/lugx.db
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# python
+__pycache__/
+*.pyc
+
+# editor / os
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
