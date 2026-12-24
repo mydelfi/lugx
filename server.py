@@ -87,6 +87,11 @@ def init_db(reseed_games=False):
             top_played    INTEGER NOT NULL DEFAULT 0,
             sort          INTEGER NOT NULL DEFAULT 0
         );
+
+        CREATE TABLE IF NOT EXISTS meta (
+            key   TEXT PRIMARY KEY,
+            value TEXT
+        );
         """
     )
 
@@ -94,12 +99,18 @@ def init_db(reseed_games=False):
     if "is_admin" not in user_cols:
         conn.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
 
+    seed_hash = None
+    if os.path.exists(SEED_PATH):
+        with open(SEED_PATH, "rb") as fh:
+            seed_hash = hashlib.sha256(fh.read()).hexdigest()
+    row = conn.execute("SELECT value FROM meta WHERE key = 'seed_hash'").fetchone()
+    stored_hash = row["value"] if row else None
     count = conn.execute("SELECT COUNT(*) AS c FROM games").fetchone()["c"]
-    if reseed_games:
-        conn.execute("DELETE FROM games")
-        count = 0
-    if count == 0 and os.path.exists(SEED_PATH):
+
+    # the catalog is a mirror of Steam deals, so re-seed whenever seed-games.json changes
+    if seed_hash and (reseed_games or count == 0 or stored_hash != seed_hash):
         seed = json.load(open(SEED_PATH, encoding="utf-8"))
+        conn.execute("DELETE FROM games")
         conn.executemany(
             """INSERT INTO games (slug, steam_appid, title, banner_title, genre,
                    price_old, price_new, discount, is_free, card_image, most_image,
@@ -111,6 +122,7 @@ def init_db(reseed_games=False):
                    :platforms, :rating, :tags, :featured, :top_played, :sort)""",
             seed,
         )
+        conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('seed_hash', ?)", (seed_hash,))
         print(f"seeded {len(seed)} games")
     conn.commit()
     conn.close()

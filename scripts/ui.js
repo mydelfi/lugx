@@ -11,9 +11,6 @@
   }
 
   function priceBadge(g) {
-    if (g.isFree) {
-      return '<div class="price-badge free"><span class="new">Free</span></div>';
-    }
     if (g.priceOld != null && g.discount > 0) {
       return (
         '<div class="price-badge"><span class="old">$' + money(g.priceOld) +
@@ -23,11 +20,9 @@
     return '<div class="price-badge"><span class="new">$' + money(g.priceNew) + '</span></div>';
   }
 
-  var bagSvg =
-    '<svg viewBox="0 0 24 24" fill="none">' +
-    '<path d="M7.2 8h9.6l.9 11.1a1 1 0 0 1-1 1.1H7.3a1 1 0 0 1-1-1.1L7.2 8z" fill="#fff" />' +
-    '<path d="M9.2 10.2V7a2.8 2.8 0 0 1 5.6 0v3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round" />' +
-    '</svg>';
+  function steamUrl(g) {
+    return 'https://store.steampowered.com/app/' + encodeURIComponent(g.steamAppId) + '/';
+  }
 
   function gameHref(g) {
     return 'product-details.html?id=' + encodeURIComponent(g.slug);
@@ -47,7 +42,7 @@
       '<p class="game-genre">' + esc(g.genre) + '</p>' +
       '<h3 class="game-name"><a href="' + href + '">' + title + '</a></h3>' +
       '</div>' +
-      '<button class="cart-btn" aria-label="Add to cart">' + bagSvg + '</button>' +
+      '<a class="buy-btn" href="' + steamUrl(g) + '" target="_blank" rel="noopener noreferrer" aria-label="Buy ' + title + ' on Steam">Buy Now</a>' +
       '</div>' +
       '</article>'
     );
@@ -84,6 +79,7 @@
     gameCard: gameCard,
     mostCard: mostCard,
     gameHref: gameHref,
+    steamUrl: steamUrl,
     offlineNote: offlineNote
   };
 })();

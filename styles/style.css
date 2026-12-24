@@ -352,7 +352,12 @@ a.feature-card:hover{
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
     padding: 18px 22px 20px;
+}
+
+.game-info > div{
+    min-width: 0;
 }
 
 .game-genre{
@@ -377,26 +382,25 @@ a.feature-card:hover{
     color: #0171f9;
 }
 
-.cart-btn{
-    width: 42px;
-    height: 42px;
+.buy-btn{
     flex-shrink: 0;
-    border: 0;
-    border-radius: 50%;
-    background-color: #ee626b;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    cursor: pointer;
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 19px;
+    background-color: #ee626b;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
 }
 
-.cart-btn:hover{
+.buy-btn:hover{
     background-color: #f2858c;
-}
-
-.cart-btn svg{
-    width: 18px;
-    height: 18px;
 }
 
 /* ================= most played ================= */
@@ -760,6 +764,15 @@ footer .footer-brand:hover{
     font-weight: 700;
 }
 
+.product-price .off{
+    background-color: #ee626b;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 12px;
+}
+
 .product-desc{
     color: #3d3d44;
     font-size: 17px;
@@ -773,27 +786,6 @@ footer .footer-brand:hover{
     align-items: center;
     gap: 14px;
     margin-bottom: 60px;
-}
-
-.qty{
-    width: 78px;
-    height: 48px;
-    border: 0;
-    outline: none;
-    border-radius: 24px;
-    background-color: #f8f6f9;
-    color: #1e1e1e;
-    font-family: inherit;
-    font-size: 16px;
-    text-align: center;
-    appearance: textfield;
-    -moz-appearance: textfield;
-}
-
-.qty::-webkit-inner-spin-button,
-.qty::-webkit-outer-spin-button{
-    -webkit-appearance: none;
-    margin: 0;
 }
 
 .product-actions .btn{
@@ -1152,10 +1144,6 @@ footer .footer-brand:hover{
 .offline-note a{
     color: #ee626b;
     font-weight: 700;
-}
-
-.price-badge.free .new{
-    font-size: 15px;
 }
 
 /* ================= admin panel ================= */
@@ -1822,6 +1810,12 @@ footer .footer-brand:hover{
 
     .game-name{
         font-size: 16px;
+    }
+
+    .buy-btn{
+        height: 34px;
+        padding: 0 12px;
+        font-size: 11px;
     }
 
     .most-card{

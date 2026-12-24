@@ -9,6 +9,7 @@
   var descEl = document.getElementById('game-desc');
   var metaEl = document.getElementById('game-meta');
   var actionsEl = document.getElementById('game-actions');
+  var buyEl = document.getElementById('buy-now');
 
   var slug = new URLSearchParams(window.location.search).get('id');
 
@@ -38,13 +39,6 @@
 
   function priceNode(g) {
     priceEl.innerHTML = '';
-    if (g.isFree) {
-      var free = document.createElement('span');
-      free.className = 'new';
-      free.textContent = 'Free';
-      priceEl.appendChild(free);
-      return;
-    }
     if (g.priceOld != null && g.discount > 0) {
       var old = document.createElement('span');
       old.className = 'old';
@@ -55,6 +49,12 @@
     cur.className = 'new';
     cur.textContent = '$' + ui.money(g.priceNew);
     priceEl.appendChild(cur);
+    if (g.discount > 0) {
+      var off = document.createElement('span');
+      off.className = 'off';
+      off.textContent = '-' + g.discount + '%';
+      priceEl.appendChild(off);
+    }
   }
 
   function renderMeta(g) {
@@ -101,6 +101,7 @@
       nameEl.textContent = g.title;
       priceNode(g);
       descEl.textContent = g.description;
+      if (buyEl && g.steamAppId) buyEl.href = ui.steamUrl(g);
       renderMeta(g);
     })
     .catch(function () {
