@@ -24,8 +24,32 @@ that ended and add new popular discounted games:
 python refresh_catalog.py
 ```
 
-It is safe to run repeatedly and does not touch user accounts. Schedule it (for
-example daily on PythonAnywhere) to keep prices current automatically.
+It is safe to run repeatedly and does not touch user accounts.
+
+### Auto-refresh with GitHub Actions
+
+`.github/workflows/refresh-catalog.yml` runs `refresh_catalog.py` every day at 03:00 UTC
+(05:00 Cairo) and on demand from the repo **Actions** tab. When the catalog changes it
+commits the new `data/seed-games.json` / `images/games` and, if the repository secret
+`PA_TOKEN` is set, uploads the changed files to PythonAnywhere and reloads the live app
+using `sync_pa.py`.
+
+To enable the live sync, add a repository secret:
+
+1. Create an API token at https://www.pythonanywhere.com/user/mydelfi/account/ (API token tab)
+2. GitHub repo -> Settings -> Secrets and variables -> Actions -> New repository secret
+3. Name: `PA_TOKEN`, Value: the token
+
+Without the secret the workflow still keeps the GitHub repo catalog fresh; the live site
+just waits for the next manual sync:
+
+```bash
+PA_TOKEN=... python sync_pa.py --from HEAD~1 --to HEAD
+```
+
+The catalog caps at 150 deals: each run refreshes prices, drops deals that ended and fills
+free slots with new popular discounts. Run it sooner from **Actions -> Refresh Steam deals
+catalog -> Run workflow**.
 
 ## Admin
 

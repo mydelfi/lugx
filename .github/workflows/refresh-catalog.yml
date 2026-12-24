@@ -1,0 +1,49 @@
+name: Refresh Steam deals catalog
+
+on:
+  schedule:
+    - cron: "0 3 * * *"   # every day at 03:00 UTC (05:00 Cairo)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh catalog from Steam (Egypt region)
+        run: python refresh_catalog.py
+
+      - name: Commit catalog changes
+        id: commit
+        run: |
+          git add -A data/seed-games.json images/games
+          if git diff --cached --quiet; then
+            echo "No catalog changes"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Auto-refresh Steam deals catalog"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sync live site on PythonAnywhere
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          PA_TOKEN: ${{ secrets.PA_TOKEN }}
+        run: |
+          if [ -z "$PA_TOKEN" ]; then
+            echo "PA_TOKEN repository secret is not set - skipping live sync"
+            exit 0
+          fi
+          python sync_pa.py --from HEAD~1 --to HEAD
