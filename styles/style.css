@@ -81,6 +81,18 @@ img{
     display: block;
 }
 
+.logo-text{
+    color: #ffffff;
+    font-size: 27px;
+    font-weight: 900;
+    letter-spacing: -0.6px;
+    line-height: 1;
+}
+
+.logo-text span{
+    color: #ee626b;
+}
+
 .header-links a{
     color: white;
     text-decoration: none;
@@ -158,6 +170,57 @@ a.btn{
 .banner img{
     display: block;
     border-radius: 16px;
+}
+
+.banner.hero-portrait{
+    position: relative;
+    flex-shrink: 0;
+    width: 380px;
+    max-width: 100%;
+    aspect-ratio: 420 / 540;
+    overflow: hidden;
+    background:
+        radial-gradient(120% 85% at 85% 8%, rgba(1, 113, 249, 0.55), transparent 60%),
+        radial-gradient(95% 75% at 10% 95%, rgba(238, 98, 107, 0.4), transparent 62%),
+        linear-gradient(160deg, #0b1f3f 0%, #07142a 55%, #0a1c3a 100%);
+    box-shadow: 0 22px 55px rgba(2, 22, 60, 0.35);
+    animation: portrait-breathe 7s ease-in-out infinite;
+}
+
+.banner.hero-portrait::before{
+    content: "";
+    position: absolute;
+    inset: -25%;
+    background:
+        radial-gradient(closest-side, rgba(1, 113, 249, 0.35), transparent 70%) 25% 22% / 60% 60% no-repeat,
+        radial-gradient(closest-side, rgba(238, 98, 107, 0.28), transparent 70%) 80% 80% / 55% 55% no-repeat;
+    animation: portrait-drift 9s ease-in-out infinite alternate;
+}
+
+.banner.hero-portrait canvas{
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 16px;
+}
+
+@keyframes portrait-breathe{
+    0%, 100%{ box-shadow: 0 22px 55px rgba(2, 22, 60, 0.35); }
+    50%{ box-shadow: 0 26px 70px rgba(1, 113, 249, 0.45); }
+}
+
+@keyframes portrait-drift{
+    from{ transform: translate3d(-4%, -3%, 0) scale(1); }
+    to{ transform: translate3d(4%, 3%, 0) scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce){
+    .banner.hero-portrait,
+    .banner.hero-portrait::before{
+        animation: none;
+    }
 }
 
 /* ================= shared ================= */

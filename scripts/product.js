@@ -14,7 +14,7 @@
   var slug = new URLSearchParams(window.location.search).get('id');
 
   function showNotFound() {
-    document.title = 'game not found - lugx store';
+    document.title = 'game not found - mydelfi store';
     bannerTitle.textContent = 'GAME NOT FOUND';
     crumbTitle.textContent = 'Not found';
     if (img) img.style.display = 'none';
@@ -26,7 +26,7 @@
   }
 
   function showOffline() {
-    document.title = 'store offline - lugx store';
+    document.title = 'store offline - mydelfi store';
     bannerTitle.textContent = 'STORE OFFLINE';
     crumbTitle.textContent = 'Offline';
     if (img) img.style.display = 'none';
@@ -93,7 +93,7 @@
     })
     .then(function (data) {
       var g = data.game;
-      document.title = g.title + ' - lugx store';
+      document.title = g.title + ' - mydelfi store';
       bannerTitle.textContent = (g.bannerTitle || g.title).toUpperCase();
       crumbTitle.textContent = g.title;
       img.src = g.productImage || g.cardImage;
