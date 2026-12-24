@@ -13,7 +13,19 @@ Then open http://localhost:3000
 Requirements: Python 3.10+ only (standard library, no packages to install).
 
 The database (`data/lugx.db`) is created automatically on first run and seeded with
-19 real games from `data/seed-games.json`.
+the Steam deals catalog from `data/seed-games.json` (prices for the Egyptian region).
+
+## Catalog refresh
+
+`data/seed-games.json` is generated from Steam deals. To refresh prices, drop deals
+that ended and add new popular discounted games:
+
+```bash
+python refresh_catalog.py
+```
+
+It is safe to run repeatedly and does not touch user accounts. Schedule it (for
+example daily on PythonAnywhere) to keep prices current automatically.
 
 ## Admin
 
@@ -68,7 +80,7 @@ deploy or restart (the games are re-seeded automatically, user accounts are not 
 | Page | What it does |
 | --- | --- |
 | `index.html` | Home: trending games, most played, categories |
-| `our-shop.html` | All games with genre / free-to-play filters and search (`?q=`, `?genre=`, `?free=1`) |
+| `our-shop.html` | All games with genre filters and search (`?q=`, `?genre=`) |
 | `product-details.html?id=<slug>` | Game details from the database |
 | `contact.html` | Contact page |
 | `login.html` | Log in / Sign up |
