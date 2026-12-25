@@ -702,7 +702,7 @@ def gog_offer(product):
         return None
     slug = product.get("slug") or ""
     pid = str(product.get("id") or "")
-    if final <= 0 or base <= final or not slug or not pid:
+    if final < 0 or base <= final or not slug or not pid:
         return None
     discount = int(round((1 - final / base) * 100))
     if discount <= 0:
@@ -1248,7 +1248,7 @@ def run(
             key = norm_title(gw["title"])
             if key in have_norms:
                 continue
-            product = gw["product"]
+            product = gog_by_norm.get(key) or gw["product"]
             title = clean_text(product.get("title"))
             base = slugify(title)
             slug = base
