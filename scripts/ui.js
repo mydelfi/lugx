@@ -10,14 +10,18 @@
     return Number.isInteger(v) ? String(v) : v.toFixed(2);
   }
 
+  function priceText(v) {
+    return Number(v) === 0 ? 'FREE' : '$' + money(v);
+  }
+
   function priceBadge(g) {
     if (g.priceOld != null && g.discount > 0) {
       return (
         '<div class="price-badge"><span class="old">$' + money(g.priceOld) +
-        '</span><span class="new">$' + money(g.priceNew) + '</span></div>'
+        '</span><span class="new">' + priceText(g.priceNew) + '</span></div>'
       );
     }
-    return '<div class="price-badge"><span class="new">$' + money(g.priceNew) + '</span></div>';
+    return '<div class="price-badge"><span class="new">' + priceText(g.priceNew) + '</span></div>';
   }
 
   function steamUrl(g) {
@@ -51,6 +55,7 @@
   function platformName(platform) {
     if (platform === 'epic') return 'Epic Games';
     if (platform === 'steam') return 'Steam';
+    if (platform === 'gog') return 'GOG';
     return 'the store';
   }
 
@@ -132,6 +137,7 @@
   window.LugxUI = {
     esc: esc,
     money: money,
+    priceText: priceText,
     priceBadge: priceBadge,
     gameCard: gameCard,
     mostCard: mostCard,

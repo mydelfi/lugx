@@ -1,4 +1,4 @@
-name: Refresh Steam deals catalog
+name: Refresh deals catalog
 
 on:
   schedule:
@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Refresh catalog from Steam (Egypt region)
+      - name: Refresh catalog from Steam, Epic and GOG
         run: python refresh_catalog.py
 
       - name: Commit catalog changes
@@ -32,7 +32,7 @@ jobs:
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Auto-refresh Steam deals catalog"
+            git commit -m "Auto-refresh deals catalog"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
