@@ -60,7 +60,24 @@
 
     <section class="shop">
       <div class="container">
-        <div class="shop-filters" id="shop-filters"></div>
+        <div class="shop-toolbar">
+          <button
+            type="button"
+            class="filter-toggle"
+            id="filter-toggle"
+            aria-expanded="false"
+            aria-controls="filter-panel"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h8M17 7h3M4 17h3M12 17h8" />
+              <circle cx="14.5" cy="7" r="2.2" />
+              <circle cx="9.5" cy="17" r="2.2" />
+            </svg>
+            <span>Filters</span>
+            <span class="filter-badge" id="filter-badge" hidden>0</span>
+          </button>
+        </div>
+        <div class="filter-panel" id="filter-panel" hidden></div>
         <p class="shop-status" id="shop-status" hidden></p>
         <div class="games-grid games-grid-4 shop-grid" id="shop-grid"></div>
       </div>

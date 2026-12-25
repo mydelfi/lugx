@@ -25,6 +25,74 @@
       });
   }
 
+  var dealsTrack = document.getElementById('deals-track');
+  var dealsPrev = document.getElementById('deals-prev');
+  var dealsNext = document.getElementById('deals-next');
+
+  function setupDeals() {
+    if (!dealsTrack || !dealsPrev || !dealsNext) return;
+
+    function metrics() {
+      var slide = dealsTrack.querySelector('.deals-slide');
+      var styles = window.getComputedStyle(dealsTrack);
+      var gap = parseFloat(styles.columnGap || styles.gap) || 0;
+      var width = slide ? slide.getBoundingClientRect().width : 300;
+      return {
+        step: width + gap,
+        per: Math.max(1, Math.floor((dealsTrack.clientWidth + gap) / (width + gap)))
+      };
+    }
+
+    function update() {
+      var max = dealsTrack.scrollWidth - dealsTrack.clientWidth;
+      dealsPrev.disabled = dealsTrack.scrollLeft <= 1;
+      dealsNext.disabled = dealsTrack.scrollLeft >= max - 1;
+    }
+
+    function move(dir) {
+      var m = metrics();
+      var jump = Math.max(1, m.per - 1) * m.step * dir;
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      dealsTrack.scrollBy({ left: jump, behavior: reduce ? 'auto' : 'smooth' });
+    }
+
+    dealsPrev.addEventListener('click', function () { move(-1); });
+    dealsNext.addEventListener('click', function () { move(1); });
+    dealsTrack.addEventListener('scroll', update, { passive: true });
+    dealsTrack.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { e.preventDefault(); move(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
+    });
+    window.addEventListener('resize', update);
+    update();
+  }
+
+  if (dealsTrack && dealsPrev && dealsNext) {
+    fetch('/api/games')
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var picks = (data.games || [])
+          .filter(function (g) { return Number(g.discount) > 0; })
+          .sort(function (a, b) {
+            var diff = Number(b.discount || 0) - Number(a.discount || 0);
+            if (diff !== 0) return diff;
+            return Number(a.priceNew || 0) - Number(b.priceNew || 0);
+          })
+          .slice(0, 16);
+        if (!picks.length) {
+          dealsTrack.innerHTML = ui.offlineNote();
+          return;
+        }
+        dealsTrack.innerHTML = picks.map(function (g) {
+          return '<div class="deals-slide">' + ui.gameCard(g) + '</div>';
+        }).join('');
+        setupDeals();
+      })
+      .catch(function () {
+        dealsTrack.innerHTML = ui.offlineNote();
+      });
+  }
+
   var form = document.querySelector('.search-bar');
   var input = form ? form.querySelector('input[name="q"]') : null;
   var panel = document.getElementById('search-results');
