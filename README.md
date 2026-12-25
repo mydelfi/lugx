@@ -1,6 +1,8 @@
-# LUGX Store
+# mydelfi store (beta)
 
-Practice clone of the LUGX Gaming store: static pages + a tiny Python backend with SQLite.
+Gaming deals store: static pages + a tiny Python backend with SQLite.
+Every game lists Steam and Epic Games offers in **USD**; cards show the cheapest
+price across platforms and the game page lists each platform's offer and link.
 
 ## Run
 
@@ -8,23 +10,29 @@ Practice clone of the LUGX Gaming store: static pages + a tiny Python backend wi
 python server.py
 ```
 
-Then open http://localhost:3000
+Then open http://localhost:3001
 
 Requirements: Python 3.10+ only (standard library, no packages to install).
 
 The database (`data/lugx.db`) is created automatically on first run and seeded with
-the Steam deals catalog from `data/seed-games.json` (prices for the Egyptian region).
+the catalog from `data/seed-games.json`. Multi-platform offer end dates are fetched
+from the Steam store pages and the Epic Games Store.
 
 ## Catalog refresh
-
-`data/seed-games.json` is generated from Steam deals. To refresh prices, drop deals
-that ended and add new popular discounted games:
 
 ```bash
 python refresh_catalog.py
 ```
 
-It is safe to run repeatedly and does not touch user accounts.
+What a run does:
+
+- refreshes Steam prices and offer end dates for the current catalog
+- looks up every Steam game on Epic Games and adds the Epic offer when it is discounted
+- fills free slots with new Steam deals and Epic-only deals (Epic deals are only added
+  when discounted by at least 30% from a base price of $19.99 or more)
+
+Flags: `--no-epic` (Steam only), `--max N`, `--epic-extra N`, `--epic-pages N`.
+It is safe to run repeatedly.
 
 ### Auto-refresh with GitHub Actions
 
@@ -34,30 +42,19 @@ commits the new `data/seed-games.json` / `images/games` and, if the repository s
 `PA_TOKEN` is set, uploads the changed files to PythonAnywhere and reloads the live app
 using `sync_pa.py`.
 
-To enable the live sync, add a repository secret:
-
-1. Create an API token at https://www.pythonanywhere.com/user/mydelfi/account/ (API token tab)
-2. GitHub repo -> Settings -> Secrets and variables -> Actions -> New repository secret
-3. Name: `PA_TOKEN`, Value: the token
-
-Without the secret the workflow still keeps the GitHub repo catalog fresh; the live site
-just waits for the next manual sync:
-
-```bash
-PA_TOKEN=... python sync_pa.py --from HEAD~1 --to HEAD
-```
-
-The catalog caps at 150 deals: each run refreshes prices, drops deals that ended and fills
-free slots with new popular discounts. Run it sooner from **Actions -> Refresh Steam deals
-catalog -> Run workflow**.
-
 ## Admin
 
-Sign up on the site, then promote your account:
+Open `admin.html` and enter the admin key. The key is read from the `ADMIN_KEY`
+environment variable, else from `data/admin_key.txt` (created automatically on first
+run). Print it with:
 
 ```bash
-python server.py --make-admin you@example.com
+python server.py --admin-key
 ```
+
+From the admin panel you can see online users right now, visitors today / total, add a
+new game (saved to `data/custom-games.json` + `images/games/`) and delete games.
+Custom games survive catalog refreshes.
 
 Re-seed the games catalog from scratch:
 
@@ -65,7 +62,21 @@ Re-seed the games catalog from scratch:
 python server.py --reseed-games
 ```
 
-## Deploy on PythonAnywhere (free, no credit card)
+## Pages
+
+| Page | What it does |
+| --- | --- |
+| `index.html` | Home: trending games, most played, categories, About Me / Support Me / Contact cards |
+| `our-shop.html` | All games with genre filters and search (`?q=`, `?genre=`) |
+| `product-details.html?id=<slug>` | Game details: cheapest price, offer end date, per-platform offers and links |
+| `about.html` | About the developer + link to the live portfolio |
+| `contact.html` | Contact page |
+| `admin.html` | Admin panel (admin key) |
+
+All pages have a light/dark theme toggle (saved in `localStorage` under `mydelfi-theme`).
+There is no public login or sign-up.
+
+## Deploy on PythonAnywhere
 
 `wsgi.py` is the WSGI entry point (same routes as `server.py`).
 
@@ -75,37 +86,9 @@ python server.py --reseed-games
 4. Edit the WSGI configuration file:
 
        import os, sys
-       os.environ["ADMIN_EMAIL"] = "you@example.com"
        sys.path.insert(0, "/home/USERNAME/lugx")
        from wsgi import application
 
 5. Reload the web app -> `https://USERNAME.pythonanywhere.com`
 
-## Deploy on Render
-
-The repo includes `render.yaml` (Blueprint). Note: Render now asks for payment
-information even on the free plan.
-
-1. Sign in at https://render.com with GitHub.
-2. **New +** -> **Blueprint** -> pick the `lugx` repository -> **Apply**.
-3. Live at `https://lugx.onrender.com` (or the name Render assigns).
-
-Environment variables:
-
-- `PORT` - set automatically by Render, the server binds `0.0.0.0` when it is present.
-- `ADMIN_EMAIL` - comma-separated emails that automatically become admins on sign up / log in.
-- `LUGX_DATA_DIR` - optional folder for the SQLite file (defaults to `data/`).
-
-Note: on the free plan the filesystem is temporary, so `data/lugx.db` resets on every
-deploy or restart (the games are re-seeded automatically, user accounts are not kept).
-
-## Pages
-
-| Page | What it does |
-| --- | --- |
-| `index.html` | Home: trending games, most played, categories |
-| `our-shop.html` | All games with genre filters and search (`?q=`, `?genre=`) |
-| `product-details.html?id=<slug>` | Game details from the database |
-| `contact.html` | Contact page |
-| `login.html` | Log in / Sign up |
-| `admin.html` | Admin panel (admins only) |
+Environment variables: `ADMIN_KEY`, `PORT`, `LUGX_DATA_DIR` (optional, defaults to `data/`).

@@ -16,3 +16,7 @@ Thumbs.db
 
 # catalog refresh log
 data/refresh.log
+
+# admin secret key + games added from the admin panel (local data)
+data/admin_key.txt
+data/custom-games.json
