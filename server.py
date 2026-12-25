@@ -580,7 +580,7 @@ def api_add_game(conn, body):
         return 400, {"error": "Store link must start with http:// or https://"}, None
     store_url = store_url[:300]
     platform = str(body.get("platform") or "steam").strip().lower()
-    if platform not in ("steam", "epic"):
+    if platform not in ("steam", "epic", "gog"):
         platform = "steam"
 
     image = str(body.get("image") or "").strip()

@@ -56,7 +56,7 @@
     }
     var cur = document.createElement('span');
     cur.className = 'new';
-    cur.textContent = '$' + ui.money(g.priceNew);
+    cur.textContent = ui.priceText(g.priceNew);
     priceEl.appendChild(cur);
     if (g.discount > 0) {
       var off = document.createElement('span');
@@ -101,6 +101,7 @@
   function platformLabel(platform) {
     if (platform === 'epic') return 'Epic Games';
     if (platform === 'steam') return 'Steam';
+    if (platform === 'gog') return 'GOG';
     return 'Store';
   }
 
@@ -142,7 +143,7 @@
       if (o.priceOld != null && o.discount > 0) {
         prices += '<span class="old">$' + ui.money(o.priceOld) + '</span>';
       }
-      prices += '<span class="new">$' + ui.money(o.priceNew) + '</span>';
+      prices += '<span class="new">' + ui.priceText(o.priceNew) + '</span>';
       if (o.discount > 0) {
         prices += '<span class="off">-' + o.discount + '%</span>';
       }

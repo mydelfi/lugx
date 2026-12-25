@@ -67,9 +67,9 @@
 
     function price(g) {
       if (g.priceOld != null && g.discount > 0) {
-        return '<span class="search-price"><s>$' + ui.money(g.priceOld) + '</s>$' + ui.money(g.priceNew) + '</span>';
+        return '<span class="search-price"><s>$' + ui.money(g.priceOld) + '</s>' + ui.priceText(g.priceNew) + '</span>';
       }
-      return '<span class="search-price">$' + ui.money(g.priceNew) + '</span>';
+      return '<span class="search-price">' + ui.priceText(g.priceNew) + '</span>';
     }
 
     function setActive() {

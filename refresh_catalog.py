@@ -1,4 +1,4 @@
-"""Refresh the mydelfi game catalog from Steam + Epic Games deals (USD, Egypt region).
+"""Refresh the mydelfi game catalog from Steam, Epic Games and GOG deals (USD).
 
 Run manually:
     python refresh_catalog.py
@@ -12,6 +12,9 @@ What it does:
   * looks up every catalog game on Epic Games (GraphQL, USD prices) and attaches the
     Epic offer (price, discount, offer end date, store link) when it exists
   * scans Epic on-sale base games and adds strong Epic-only deals as extra entries
+  * scans the GOG discounted catalog (USD), attaches the GOG offer to matching games
+    and adds popular GOG-only deals; GOG "free for a limited time" giveaways are
+    added as 100% off offers with their end date
   * picks the cheapest offer per game (top-level price fields mirror the cheapest offer)
   * re-seeds the local SQLite database when the catalog changes
 
@@ -63,14 +66,38 @@ DETAIL_FILTERS = (
     "release_date,developers,publishers,platforms,short_description"
 )
 
-MAX_GAMES = 150
-SCAN_PAGES = 5
+MAX_GAMES = 200
+SCAN_PAGES = 8
 MIN_REVIEWS = 100
 
-EPIC_EXTRA = 60
-EPIC_SCAN_PAGES = 12
+EPIC_EXTRA = 80
+EPIC_SCAN_PAGES = 16
 EPIC_MIN_ORIGINAL = 19.99
 EPIC_MIN_DISCOUNT = 30
+
+GOG_EXTRA = 60
+GOG_MIN_ORIGINAL = 9.99
+GOG_MIN_DISCOUNT = 50
+GOG_MIN_REVIEWS = 100
+GOG_HOME_URL = "https://www.gog.com/en/"
+GOG_SECTIONS_URL = "https://sections.gog.com/"
+GOG_CATALOG_URL = (
+    "https://catalog.gog.com/v1/catalog?countryCode=US&locale=en-US&currencyCode=USD"
+    "&productType=in:game&discounted=true&limit=100&order=desc:discount&page={page}"
+)
+GOG_PRODUCT_URL = "https://api.gog.com/products/{id}?expand=description"
+GOG_GENRE_MAP = {
+    "role-playing": "RPG",
+    "rpg": "RPG",
+    "racing": "Racing",
+    "sports": "Sports",
+    "strategy": "Strategy",
+    "simulation": "Simulation",
+    "adventure": "Adventure",
+    "action": "Action",
+    "casual": "Casual",
+    "indie": "Indie",
+}
 
 EPIC_FIELDS = """
         id title description offerType productSlug urlSlug releaseDate
@@ -595,7 +622,7 @@ def image_ext(raw):
     return None
 
 
-def save_epic_image(url, slug, suffix):
+def save_image(url, slug, suffix):
     if not url:
         return None
     try:
@@ -624,12 +651,12 @@ def download_epic_images(slug, el):
             images[img["type"]] = img["url"]
     wide = images.get("OfferImageWide") or images.get("OgImage") or images.get("Thumbnail")
     tall = images.get("OfferImageTall")
-    card = save_epic_image(wide, slug, "card")
+    card = save_image(wide, slug, "card")
     if not card:
         return None, None
     product = None
     if tall and tall != wide:
-        product = save_epic_image(tall, slug, "product")
+        product = save_image(tall, slug, "product")
     return card, product or card
 
 
@@ -655,6 +682,230 @@ def epic_release_date(raw):
         return datetime.strptime(str(raw)[:10], "%Y-%m-%d").strftime("%d %b %Y")
     except Exception:
         return ""
+
+
+# --------------------------------------------------------------------------
+# GOG
+# --------------------------------------------------------------------------
+
+def gog_offer(product):
+    """Build our offer dict from a GOG catalog product, or None when it is not a USD deal."""
+    price = product.get("price") or {}
+    final_m = price.get("finalMoney") or {}
+    base_m = price.get("baseMoney") or {}
+    if final_m.get("currency") != "USD" or base_m.get("currency") != "USD":
+        return None
+    try:
+        final = float(final_m.get("amount"))
+        base = float(base_m.get("amount"))
+    except (TypeError, ValueError):
+        return None
+    slug = product.get("slug") or ""
+    pid = str(product.get("id") or "")
+    if final <= 0 or base <= final or not slug or not pid:
+        return None
+    discount = int(round((1 - final / base) * 100))
+    if discount <= 0:
+        return None
+    return {
+        "platform": "gog",
+        "id": pid,
+        "url": f"https://www.gog.com/en/game/{slug}",
+        "price_old": round(base, 2),
+        "price_new": round(final, 2),
+        "discount": discount,
+        "currency": "USD",
+        "sale_end": None,
+    }
+
+
+def parse_gog_iso(raw):
+    try:
+        dt = datetime.fromisoformat(str(raw).strip().replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def gog_giveaway_offer(product, end):
+    """Free-for-a-limited-time GOG giveaway: 100% off until the banner end date."""
+    base_m = (product.get("price") or {}).get("baseMoney") or {}
+    try:
+        base = round(float(base_m.get("amount")), 2)
+    except (TypeError, ValueError):
+        base = 0
+    slug = product.get("slug") or ""
+    pid = str(product.get("id") or "")
+    if not slug or not pid or not end:
+        return None
+    return {
+        "platform": "gog",
+        "id": pid,
+        "url": f"https://www.gog.com/en/game/{slug}",
+        "price_old": base if base > 0 else None,
+        "price_new": 0,
+        "discount": 100,
+        "currency": "USD",
+        "sale_end": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+
+def find_gog_giveaways(now):
+    """Currently running GOG giveaways (free for a limited time) from the home page banner."""
+    try:
+        page = fetch(GOG_HOME_URL).decode("utf-8", "replace")
+    except Exception as exc:
+        log(f"  gog home page failed: {exc}")
+        return []
+    section_ids = []
+    for m in re.finditer(r'"sectionType"\s*:\s*"GIVEAWAY_SECTION"', page):
+        chunk = page[max(0, m.start() - 300):m.start()]
+        found = re.findall(r'"sectionId"\s*:\s*"([0-9a-f-]{36})"', chunk)
+        if found and found[-1] not in section_ids:
+            section_ids.append(found[-1])
+    giveaways = []
+    for sid in section_ids:
+        m = re.search(
+            r'sections\.gog/(v1/pages/[0-9a-z]+/sections/' + re.escape(sid) + r'\?[^"\']*)',
+            page,
+        )
+        if not m:
+            continue
+        path = re.sub(r"countryCode=[A-Z]{2}", "countryCode=US", m.group(1))
+        try:
+            time.sleep(0.3)
+            data = json.loads(fetch(GOG_SECTIONS_URL + path, timeout=30))
+        except Exception as exc:
+            log(f"  gog giveaway section failed: {exc}")
+            continue
+        props = data.get("properties") or {}
+        product = props.get("product") or {}
+        end = parse_gog_iso(props.get("endDate"))
+        if not product.get("slug") or not product.get("title") or not end or end <= now:
+            continue
+        offer = gog_giveaway_offer(product, end)
+        if offer:
+            giveaways.append({"title": clean_text(product.get("title")), "product": product, "offer": offer})
+    return giveaways
+
+
+def gog_discounted_pool(pages=0):
+    """All (or the first `pages`) GOG discounted base games in USD."""
+    pool = []
+    try:
+        first = json.loads(fetch(GOG_CATALOG_URL.format(page=1), timeout=30))
+    except Exception as exc:
+        log(f"  gog catalog page 1 failed: {exc}")
+        return pool
+    pool.extend(first.get("products") or [])
+    total_pages = int(first.get("pages") or 1)
+    if pages > 0:
+        total_pages = min(total_pages, pages)
+    for page in range(2, total_pages + 1):
+        try:
+            time.sleep(0.25)
+            data = json.loads(fetch(GOG_CATALOG_URL.format(page=page), timeout=30))
+            pool.extend(data.get("products") or [])
+        except Exception as exc:
+            log(f"  gog catalog page {page} failed: {exc}")
+    return pool
+
+
+def shorten(text, limit=300):
+    text = clean_text(text)
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0].rstrip(" ,.;:-")
+    return cut + "..."
+
+
+def gog_description(product):
+    try:
+        time.sleep(0.25)
+        data = json.loads(fetch(GOG_PRODUCT_URL.format(id=product.get("id")), timeout=30))
+        desc = data.get("description") or {}
+        if isinstance(desc, dict):
+            raw = desc.get("lead") or desc.get("full") or ""
+        else:
+            raw = str(desc or "")
+        return shorten(raw, 300)
+    except Exception:
+        return ""
+
+
+def gog_genre(product):
+    names = {str(g.get("name") or "").strip().lower() for g in product.get("genres") or []}
+    for genre in GENRE_PRIORITY:
+        if genre.lower() in names:
+            return genre
+    for name in names:
+        mapped = GOG_GENRE_MAP.get(name)
+        if mapped:
+            return mapped
+    return "Action"
+
+
+def gog_platforms(product):
+    names = {"windows": "Windows", "osx": "Mac", "linux": "Linux"}
+    oses = product.get("operatingSystems") or []
+    plats = [names[key] for key in ("windows", "osx", "linux") if key in oses]
+    return ", ".join(plats) or "Windows"
+
+
+def gog_release_date(raw):
+    try:
+        return datetime.strptime(str(raw)[:10], "%Y.%m.%d").strftime("%d %b %Y")
+    except Exception:
+        return ""
+
+
+def gog_tile(base_url, suffix):
+    if not base_url:
+        return None
+    return re.sub(r"\.(?:png|jpe?g|webp)$", "", base_url, flags=re.I) + suffix
+
+
+def download_gog_images(slug, product):
+    horizontal = product.get("coverHorizontal")
+    card = save_image(gog_tile(horizontal, "_product_tile_extended_432x243_2x.jpg"), slug, "card")
+    if not card:
+        card = save_image(gog_tile(horizontal, "_product_tile_extended_432x243.jpg"), slug, "card")
+    if not card:
+        return None, None
+    product_rel = save_image(product.get("coverVertical"), slug, "product")
+    return card, product_rel or card
+
+
+def build_gog_entry(slug, product, description, card_rel, product_rel, offer):
+    title = clean_text(product.get("title"))
+    genre = gog_genre(product)
+    devs = [clean_text(d) for d in (product.get("developers") or []) if clean_text(d)]
+    pubs = [clean_text(p) for p in (product.get("publishers") or []) if clean_text(p)]
+    entry = {
+        "slug": slug,
+        "steam_appid": None,
+        "title": title,
+        "banner_title": title,
+        "genre": genre,
+        "is_free": 0,
+        "card_image": card_rel,
+        "most_image": None,
+        "product_image": product_rel,
+        "description": description,
+        "developer": ", ".join(devs) or "GOG.com",
+        "publisher": ", ".join(pubs) or ", ".join(devs) or "GOG.com",
+        "release_date": gog_release_date(product.get("releaseDate") or product.get("storeReleaseDate")),
+        "platforms": gog_platforms(product),
+        "rating": None,
+        "tags": f"{genre}, GOG",
+        "featured": 0,
+        "top_played": 0,
+        "sort": 0,
+    }
+    apply_offers(entry, [offer])
+    return entry
 
 
 # --------------------------------------------------------------------------
@@ -691,7 +942,17 @@ def load_custom_entries():
 # main refresh
 # --------------------------------------------------------------------------
 
-def run(max_games, pages, min_reviews, cache_path="", epic_extra=EPIC_EXTRA, epic_pages=EPIC_SCAN_PAGES, use_epic=True):
+def run(
+    max_games,
+    pages,
+    min_reviews,
+    cache_path="",
+    epic_extra=EPIC_EXTRA,
+    epic_pages=EPIC_SCAN_PAGES,
+    use_epic=True,
+    gog_extra=GOG_EXTRA,
+    use_gog=True,
+):
     now = datetime.now(timezone.utc)
     with io.open(SEED_PATH, encoding="utf-8") as fh:
         seed = json.load(fh)
@@ -903,7 +1164,112 @@ def run(max_games, pages, min_reviews, cache_path="", epic_extra=EPIC_EXTRA, epi
             epic_entries.append(entry)
         log(f"  adding {len(epic_entries)} Epic-only deals")
 
-    all_entries = entries + epic_entries
+    # GOG offers, GOG-only deals and limited-time free giveaways
+    gog_entries = []
+    gog_free = 0
+    if use_gog:
+        giveaways = find_gog_giveaways(now)
+        giveaway_by_norm = {}
+        for gw in giveaways:
+            giveaway_by_norm[norm_title(gw["title"])] = gw
+        if giveaways:
+            log(f"  {len(giveaways)} GOG limited-time giveaway(s) found: {', '.join(g['title'] for g in giveaways)}")
+        log("scanning GOG discounted catalog...")
+        gog_pool = gog_discounted_pool()
+        log(f"  {len(gog_pool)} discounted GOG products")
+        gog_by_norm = {}
+        for product in gog_pool:
+            key = norm_title(product.get("title"))
+            if key and key not in gog_by_norm:
+                gog_by_norm[key] = product
+
+        gog_matched = 0
+        for entry in entries + epic_entries:
+            key = norm_title(entry["title"])
+            gw = giveaway_by_norm.get(key)
+            if gw:
+                offer = gw["offer"]
+            else:
+                product = gog_by_norm.get(key)
+                offer = gog_offer(product) if product else None
+            if offer:
+                apply_offers(entry, [o for o in entry["offers"] if o["platform"] != "gog"] + [offer])
+                gog_matched += 1
+        log(f"  {gog_matched} games have a GOG offer")
+
+        exclude_norms = {norm_title(e["title"]) for e in entries + epic_entries} | set(giveaway_by_norm)
+        candidates, seen_norms = [], set()
+        for product in gog_pool:
+            key = norm_title(product.get("title"))
+            if not key or key in exclude_norms or key in seen_norms:
+                continue
+            offer = gog_offer(product)
+            if not offer:
+                continue
+            if offer["discount"] < GOG_MIN_DISCOUNT or offer["price_old"] < GOG_MIN_ORIGINAL:
+                continue
+            if (product.get("reviewsCount") or 0) < GOG_MIN_REVIEWS:
+                continue
+            seen_norms.add(key)
+            candidates.append((product, offer))
+        candidates.sort(
+            key=lambda item: (-(item[0].get("reviewsCount") or 0), item[1]["price_new"], item[0].get("title") or "")
+        )
+        log(f"  {len(candidates)} GOG-only candidates qualify")
+        added_norms = set()
+        for product, offer in candidates:
+            if len(gog_entries) >= gog_extra:
+                break
+            key = norm_title(product.get("title"))
+            if key in added_norms:
+                continue
+            title = clean_text(product.get("title"))
+            base = slugify(title)
+            slug = base
+            if slug in used_slugs:
+                slug = f"{base}-gog"
+            if slug in used_slugs:
+                continue
+            card_rel, product_rel = download_gog_images(slug, product)
+            if not card_rel:
+                log(f"  skipped GOG game (image failed): {title}")
+                continue
+            desc = gog_description(product)
+            if len(desc) < 30:
+                continue
+            added_norms.add(key)
+            used_slugs.add(slug)
+            gog_entries.append(build_gog_entry(slug, product, desc, card_rel, product_rel, offer))
+        log(f"  adding {len(gog_entries)} GOG-only deals")
+
+        # free-for-a-limited-time giveaways that are not in the catalog yet
+        have_norms = {norm_title(e["title"]) for e in entries + epic_entries + gog_entries}
+        for gw in giveaways:
+            key = norm_title(gw["title"])
+            if key in have_norms:
+                continue
+            product = gw["product"]
+            title = clean_text(product.get("title"))
+            base = slugify(title)
+            slug = base
+            if slug in used_slugs:
+                slug = f"{base}-gog"
+            if slug in used_slugs:
+                continue
+            card_rel, product_rel = download_gog_images(slug, product)
+            if not card_rel:
+                log(f"  skipped GOG giveaway (image failed): {title}")
+                continue
+            desc = gog_description(product)
+            if len(desc) < 30:
+                continue
+            used_slugs.add(slug)
+            have_norms.add(key)
+            gog_entries.append(build_gog_entry(slug, product, desc, card_rel, product_rel, gw["offer"]))
+            gog_free += 1
+        log(f"  adding {gog_free} GOG limited-time free giveaways")
+
+    all_entries = entries + epic_entries + gog_entries
     for index, entry in enumerate(all_entries, 1):
         entry["sort"] = index
 
@@ -942,9 +1308,16 @@ def run(max_games, pages, min_reviews, cache_path="", epic_extra=EPIC_EXTRA, epi
     old_ids = set(existing)
     final_ids = set(e["steam_appid"] for e in entries)
     with_epic = sum(1 for e in all_entries if any(o.get("platform") == "epic" for o in e.get("offers") or []))
+    with_gog = sum(1 for e in all_entries if any(o.get("platform") == "gog" for o in e.get("offers") or []))
+    gog_free_total = sum(
+        1
+        for e in all_entries
+        if any(o.get("platform") == "gog" and o.get("price_new") == 0 for o in e.get("offers") or [])
+    )
     summary = (
         f"{time.strftime('%Y-%m-%d %H:%M:%S')} catalog={len(all_entries)} "
         f"steam={len(entries)} epic_only={len(epic_entries)} with_epic_offer={with_epic} "
+        f"gog_only={len(gog_entries)} with_gog_offer={with_gog} gog_free={gog_free_total} "
         f"added={len(final_ids - old_ids)} removed={len(old_ids - final_ids)} "
         f"images_cleaned={removed_files} db={result}"
     )
@@ -958,13 +1331,15 @@ def run(max_games, pages, min_reviews, cache_path="", epic_extra=EPIC_EXTRA, epi
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Refresh the mydelfi catalog from Steam + Epic deals (USD).")
+    parser = argparse.ArgumentParser(description="Refresh the mydelfi catalog from Steam, Epic Games and GOG deals (USD).")
     parser.add_argument("--max", type=int, default=MAX_GAMES, help="maximum number of Steam games in the catalog")
     parser.add_argument("--pages", type=int, default=SCAN_PAGES, help="Steam search pages of 100 deals to scan")
     parser.add_argument("--min-reviews", type=int, default=MIN_REVIEWS, help="minimum Steam reviews for new games")
     parser.add_argument("--epic-extra", type=int, default=EPIC_EXTRA, help="maximum Epic-only games to add")
     parser.add_argument("--epic-pages", type=int, default=EPIC_SCAN_PAGES, help="Epic on-sale pages of 100 to scan")
     parser.add_argument("--no-epic", action="store_true", help="skip all Epic Games lookups")
+    parser.add_argument("--gog-extra", type=int, default=GOG_EXTRA, help="maximum GOG-only games to add")
+    parser.add_argument("--no-gog", action="store_true", help="skip all GOG lookups")
     args = parser.parse_args()
     sys.exit(
         run(
@@ -975,5 +1350,7 @@ if __name__ == "__main__":
             epic_extra=args.epic_extra,
             epic_pages=args.epic_pages,
             use_epic=not args.no_epic,
+            gog_extra=args.gog_extra,
+            use_gog=not args.no_gog,
         )
     )
